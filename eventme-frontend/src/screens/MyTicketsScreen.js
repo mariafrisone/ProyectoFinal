@@ -7,6 +7,8 @@ import {
   ActivityIndicator,
   StyleSheet,
   Modal,
+  Linking,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -53,6 +55,48 @@ export default function MyTicketsScreen({navigation}) {
     });
   };
 
+  // Abre el correo con el vendedor
+  const contactarPorEmail = async (item) => {
+    if (!item.vendedor_email) {
+      Alert.alert('Contacto no disponible', 'Este ticket no tiene un email de vendedor asociado.');
+      return;
+    }
+    const asunto = encodeURIComponent(`Entrada EventMe: ${item.evento_nombre}`);
+    const cuerpo = encodeURIComponent(
+      `Hola ${item.vendedor_nombre || ''},\n\nHe comprado tu entrada para "${item.evento_nombre}" en EventMe y quería coordinar el encuentro y la validación del QR.\n\n¡Un saludo!`
+    );
+    const url = `mailto:${item.vendedor_email}?subject=${asunto}&body=${cuerpo}`;
+
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Email del vendedor', `Puedes escribirle a:\n${item.vendedor_email}`);
+      }
+    } catch (err) {
+      Alert.alert('Email del vendedor', `Puedes escribirle a:\n${item.vendedor_email}`);
+    }
+  };
+
+  // Navega al chat del evento (ajusta 'Chat' si tu pantalla tiene otro nombre en el navegador)
+  const abrirChatEvento = (item) => {
+    const eventoId = item.evento_id;
+    const eventoTitulo = item.evento_titulo || item.evento_nombre;
+
+    if (eventoId) {
+      navigation.navigate('Chat', {
+        eventoId,
+        evento_id: eventoId,
+        eventoTitulo,
+        titulo: eventoTitulo,
+      });
+    } else {
+      // Si el endpoint no trae evento_id, lleva a la pestaña de Salas de Chat
+      navigation.navigate('ChatsTab');
+    }
+  };
+
   const renderCompra = ({ item }) => {
     const yaValidada = item.validado === 1;
     return(
@@ -82,9 +126,22 @@ export default function MyTicketsScreen({navigation}) {
           <Text style={styles.qrBtnText}>Ver código QR de acceso</Text>
         </TouchableOpacity> 
       )}
+
+      {/*Botones de comunicación: Chat del evento + Email al vendedor*/}
+      <View style={styles.contactRow}>
+        <TouchableOpacity style={styles.contactBtn} onPress={() => abrirChatEvento(item)}>
+          <Ionicons name='chatbubble-ellipses-outline' size={16} color={COLORS.brandBlue}/>
+          <Text style= {styles.contactBtnText}>Chat del evento</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.contactBtn} onPress={() => contactarPorEmail(item)}>
+          <Ionicons name='mail-outline' size={16} color={COLORS.brandGreen}/>
+          <Text style={styles.contactBtnText}>Email vendedor</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
-  };
+};
 
   const renderPublicacion = ({ item }) => {
     const vendida = item.estado === 'vendido';
@@ -118,6 +175,14 @@ export default function MyTicketsScreen({navigation}) {
             Original: {item.precio_original} €
           </Text>
           <Text style={styles.precioText}>{item.precio_reventa} €</Text>
+        </View>
+
+        {/*Acceso directo al chat del evento desde Mis Ventas*/}
+        <View style={styles.contactRow}>
+          <TouchableOpacity style={styles.contactBtn} onPress={() => abrirChatEvento(item)}>
+            <Ionicons name='chatbubble-ellipses-outline' size={16} color={COLORS.brandBlue}/>
+            <Text style={styles.contactBtnText}>Ir al chat del evento</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -369,6 +434,28 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontWeight: 'bold',
     fontSize: 13,
+  },
+  contactRow:{
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  contactBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: '#27272a',
+    borderRadius: 10,
+    paddingVertical: 9,
+  },
+  contactBtnText: {
+    color: COLORS.textLight,
+    fontSize: 12,
+    fontWeight: '600',
   },
   modalOverly: {
     flex: 1,
